@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WIFI DE Management</title>
+<style>
+:root{font-family:Inter,system-ui,Arial;color:#eaf0f8;background:#0b1220}*{box-sizing:border-box}
+body{margin:0}.wrap{max-width:1100px;margin:auto;padding:28px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{font-size:28px;font-weight:800;letter-spacing:.5px}.sub{color:#9fb0c7;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:24px 0}
+.card{background:#131f33;border:1px solid #263650;border-radius:16px;padding:18px}.num{font-size:30px;font-weight:750;margin-top:8px}
+h2{font-size:17px;margin:0 0 12px}.muted{color:#9fb0c7}.section{margin-top:22px}
+input,select,button{font:inherit;border-radius:9px;padding:10px;border:1px solid #344866;background:#0d1829;color:#eaf0f8}
+button{background:#2563eb;border:0;font-weight:650;cursor:pointer}.form{display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #263650;font-size:14px}
+.tag{color:#fbbf24}.notice{padding:12px;border:1px solid #725b2a;border-radius:10px;color:#f5d58a;background:#342914}
+@media(max-width:600px){.wrap{padding:16px}td,th{padding:7px;font-size:12px}}
+</style></head><body><main class="wrap">
+<header class="top"><div><div class="brand">WIFI DE</div><div class="sub">MikroTik Hotspot Management · Personal Edition</div></div><div class="sub">Foundation v0.1</div></header>
+<div class="grid">
+<div class="card"><div class="muted">Routers</div><div class="num" id="rt">—</div></div>
+<div class="card"><div class="muted">Enabled routers</div><div class="num" id="re">—</div></div>
+<div class="card"><div class="muted">Vouchers</div><div class="num" id="vt">—</div></div>
+<div class="card"><div class="muted">Unused vouchers</div><div class="num" id="vu">—</div></div>
+<div class="card"><div class="muted">Customer records</div><div class="num" id="cu">—</div></div>
+</div>
+<div class="notice">Live RouterOS monitoring, remote changes, payment and backups are not connected yet. Add secure private router connectivity before enabling them.</div>
+<section class="section card"><h2>Add MikroTik Router</h2><form class="form" id="routerForm">
+<input name="name" placeholder="Router name" required><input name="address" placeholder="VPN/private IP or hostname" required>
+<select name="ros_version"><option>6.49</option><option>7.x</option><option>unknown</option></select>
+<button>Add router</button></form><div style="overflow:auto;margin-top:12px"><table><thead><tr><th>Name</th><th>Address</th><th>RouterOS</th><th>Mode</th><th></th></tr></thead><tbody id="routers"></tbody></table></div></section>
+<section class="section card"><h2>Create Voucher Record</h2><form class="form" id="voucherForm">
+<input name="code" placeholder="Voucher code" required><input name="profile" placeholder="Profile" value="default"><input name="validity_minutes" type="number" min="0" value="0"><button>Create</button></form>
+<div style="overflow:auto;margin-top:12px"><table><thead><tr><th>Code</th><th>Profile</th><th>Validity (min)</th><th>Status</th></tr></thead><tbody id="vouchers"></tbody></table></div></section>
+<section class="section card"><h2>Modules planned</h2><p class="muted">Customer management · Live monitoring · Custom captive portal · Payment provider · Bandwidth profiles · Encrypted backup/restore</p></section>
+</main><script>
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function refresh(){const d=await api('/api/dashboard');rt.textContent=d.routers_total;re.textContent=d.routers_enabled;vt.textContent=d.vouchers_total;vu.textContent=d.vouchers_unused;cu.textContent=d.customers_tracked;
+const rs=await api('/api/routers');routers.innerHTML=rs.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.address)}</td><td>${esc(x.ros_version)}</td><td>${esc(x.connection_mode)}</td><td><button onclick="delRouter(${x.id})">Delete</button></td></tr>`).join('');
+const vs=await api('/api/vouchers');vouchers.innerHTML=vs.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.profile)}</td><td>${x.validity_minutes}</td><td>${esc(x.status)}</td></tr>`).join('')}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function delRouter(id){if(confirm('Delete this router record?')){await api('/api/routers/'+id,{method:'DELETE'});refresh()}}
+routerForm.onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);await api('/api/routers',{method:'POST',body:JSON.stringify(Object.fromEntries(f))});e.target.reset();refresh()}
+voucherForm.onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const o=Object.fromEntries(f);o.validity_minutes=Number(o.validity_minutes);await api('/api/vouchers',{method:'POST',body:JSON.stringify(o)});e.target.reset();refresh()}
+refresh().catch(e=>alert('Could not load portal: '+e.message));
+</script></body></html>
